@@ -29,7 +29,7 @@ jobs:
       - name: Deploy Staging Container via SSH
         uses: appleboy/ssh-action@v1.2.0
         with:
-          host: ${{ secrets.EC2_HOST }}
+          host: ${{ vars.EC2_HOST }}
           username: ${{ secrets.EC2_USER }}
           key: ${{ secrets.EC2_SSH_KEY }}
           script: |
@@ -85,7 +85,7 @@ jobs:
 
       - name: Run Smoke Tests against Staging
         env:
-          SMOKE_BASE_URL: http://${{ secrets.EC2_HOST }}:8080
+          SMOKE_BASE_URL: http://${{ vars.EC2_HOST }}:8080
         run: python -m unittest discover -s tests -p 'test_smoke.py' -v
 
   security-dast:
@@ -97,7 +97,7 @@ jobs:
       - name: ZAP Baseline Scan against Staging
         uses: zaproxy/action-baseline@v0.14.0
         with:
-          target: 'http://${{ secrets.EC2_HOST }}:8080'
+          target: 'http://${{ vars.EC2_HOST }}:8080'
           fail_action: false
           allow_issue_writing: false
 
@@ -116,14 +116,14 @@ jobs:
           echo "Load test target: $TARGET_URL"
           python tests/load_test.py --url "$TARGET_URL"
         env:
-          TARGET_URL: http://${{ secrets.EC2_HOST }}:8080
+          TARGET_URL: http://${{ vars.EC2_HOST }}:8080
 
   deploy-production:
     name: Deploy to Production (Port 80)
     needs: [ acceptance-test, security-dast, load-and-stress-test ]
     if: ${{ github.ref == 'refs/heads/master' && ((github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') || (github.event_name == 'workflow_dispatch' && inputs.deploy_to_production)) }}
     env:
-      EC2_HOST: ${{ secrets.EC2_HOST }}
+      EC2_HOST: ${{ vars.EC2_HOST }}
     environment:
       name: production
       url: http://${{ env.EC2_HOST }}
@@ -132,7 +132,7 @@ jobs:
       - name: Promote Verified ECR Image to Production
         uses: appleboy/ssh-action@v1.2.0
         with:
-          host: ${{ secrets.EC2_HOST }}
+          host: ${{ vars.EC2_HOST }}
           username: ${{ secrets.EC2_USER }}
           key: ${{ secrets.EC2_SSH_KEY }}
           script: |
