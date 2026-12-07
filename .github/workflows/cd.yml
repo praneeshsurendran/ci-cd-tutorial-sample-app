@@ -50,7 +50,7 @@ jobs:
               "$IMAGE_URI"
 
             for attempt in $(seq 1 30); do
-              if curl -fsS http://localhost:8080/ >/dev/null; then
+              if curl -fsS http://localhost:8080/ >/dev/null 2>&1; then
                 break
               fi
               if [ "$attempt" -eq 30 ]; then
@@ -60,7 +60,7 @@ jobs:
               sleep 1
             done
 
-            docker exec flask-staging python seed.py
+            docker exec flask-staging python3 seed.py
             curl -fsS http://localhost:8080/
 
   acceptance-test:
@@ -151,7 +151,7 @@ jobs:
               "$IMAGE_URI"
 
             for attempt in $(seq 1 30); do
-              if curl -fsS http://localhost:80/ >/dev/null; then
+              if curl -fsS http://localhost:80/ >/dev/null 2>&1; then
                 break
               fi
               if [ "$attempt" -eq 30 ]; then
@@ -161,6 +161,6 @@ jobs:
               sleep 1
             done
 
-            docker exec flask-prod python seed.py
+            docker exec flask-prod python3 seed.py
             curl -fsS http://localhost:80/
             docker image prune -f
