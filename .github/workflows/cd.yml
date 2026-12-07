@@ -65,9 +65,11 @@ jobs:
   deploy-production:
     name: Deploy to Production (Port 80)
     needs: [ acceptance-test, security-dast, load-and-stress-test ]
+    env:
+      EC2_HOST: ${{ secrets.EC2_HOST }}
     environment:
       name: production
-      url: http://${{ secrets.EC2_HOST }}
+      url: http://${{ env.EC2_HOST }}
     runs-on: ubuntu-latest
     steps:
       - name: Promote Verified ECR Image to Production
