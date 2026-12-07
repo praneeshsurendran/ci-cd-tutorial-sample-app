@@ -31,6 +31,7 @@ jobs:
           username: ${{ secrets.EC2_USER }}
           key: ${{ secrets.EC2_SSH_KEY }}
           script: |
+            set -e
             ECR_REGISTRY="${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.${{ env.AWS_REGION }}.amazonaws.com"
             IMAGE_URI="$ECR_REGISTRY/${{ env.ECR_REPOSITORY }}:${{ env.IMAGE_TAG }}"
 
@@ -38,11 +39,27 @@ jobs:
             docker pull $IMAGE_URI
             docker stop flask-staging || true
             docker rm flask-staging || true
-            docker run -d --name flask-staging --restart unless-stopped -p 8080:8000 $IMAGE_URI
-            docker exec flask-staging flask db upgrade || true
-            docker exec flask-staging python seed.py || true
-            sleep 3
-            curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8080/
+
+            docker run -d --name flask-staging \
+              --restart unless-stopped \
+              -p 8080:8000 \
+              -v flask-staging-data:/data \
+              -e DATABASE_URL=sqlite:////data/staging.db \
+              "$IMAGE_URI"
+
+            for attempt in $(seq 1 30); do
+              if curl -fsS http://localhost:8080/ >/dev/null; then
+                break
+              fi
+              if [ "$attempt" -eq 30 ]; then
+                echo "Staging container did not become healthy" >&2
+                exit 1
+              fi
+              sleep 1
+            done
+
+            docker exec flask-staging python seed.py
+            curl -fsS http://localhost:8080/
 
   acceptance-test:
     name: Acceptance & Smoke Testing
@@ -115,6 +132,7 @@ jobs:
           username: ${{ secrets.EC2_USER }}
           key: ${{ secrets.EC2_SSH_KEY }}
           script: |
+            set -e
             ECR_REGISTRY="${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.${{ env.AWS_REGION }}.amazonaws.com"
             IMAGE_URI="$ECR_REGISTRY/${{ env.ECR_REPOSITORY }}:${{ env.IMAGE_TAG }}"
 
@@ -122,9 +140,25 @@ jobs:
             docker pull $IMAGE_URI
             docker stop flask-prod || true
             docker rm flask-prod || true
-            docker run -d --name flask-prod --restart unless-stopped -p 80:8000 $IMAGE_URI
-            docker exec flask-prod flask db upgrade || true
-            docker exec flask-prod python seed.py || true
+
+            docker run -d --name flask-prod \
+              --restart unless-stopped \
+              -p 80:8000 \
+              -v flask-prod-data:/data \
+              -e DATABASE_URL=sqlite:////data/prod.db \
+              "$IMAGE_URI"
+
+            for attempt in $(seq 1 30); do
+              if curl -fsS http://localhost:80/ >/dev/null; then
+                break
+              fi
+              if [ "$attempt" -eq 30 ]; then
+                echo "Production container did not become healthy" >&2
+                exit 1
+              fi
+              sleep 1
+            done
+
+            docker exec flask-prod python seed.py
+            curl -fsS http://localhost:80/
             docker image prune -f
-            sleep 3
-            curl -s -o /dev/null -w "%{http_code}\n" http://localhost:80/
