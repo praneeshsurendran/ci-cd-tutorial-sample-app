@@ -47,6 +47,7 @@ jobs:
         with:
           target: 'http://${{ secrets.EC2_HOST }}:8080'
           fail_action: false
+          allow_issue_writing: false
 
   load-and-stress-test:
     name: Load & Stress Testing (k6)
