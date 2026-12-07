@@ -7,8 +7,10 @@ Given / When / Then, each mapping to a user story the app must satisfy.
 
 They are black-box -- they only look at what a real client would see (HTTP
 status + JSON body) and never reach into internal implementation details.
-They run through Flask's test client, so they need no running server and
-are picked up by ``python -m unittest discover`` (the CI command).
+They run through Flask's test client, so they need no running server. CD
+runs them with::
+
+    python -m unittest discover -s tests -p 'test_acceptance.py' -v
 """
 
 import os

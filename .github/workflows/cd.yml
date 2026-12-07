@@ -14,9 +14,9 @@ env:
 
 jobs:
   acceptance-test:
-    name: Acceptance Testing (API)
+    name: Acceptance & Smoke Testing
     if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with:
@@ -24,14 +24,18 @@ jobs:
 
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.12'
+          python-version: '3.8'
 
-      - run: pip install pytest requests
+      - name: Install Python Dependencies
+        run: pip install -r requirements.txt
 
-      - name: Run API Acceptance Tests against Staging
+      - name: Run Acceptance Tests (unittest)
+        run: python -m unittest discover -s tests -p 'test_acceptance.py' -v
+
+      - name: Run Smoke Tests against Staging
         env:
-          TARGET_URL: http://${{ secrets.EC2_HOST }}:8080
-        run: pytest tests/acceptance/test_api.py
+          SMOKE_BASE_URL: http://${{ secrets.EC2_HOST }}:8080
+        run: python -m unittest discover -s tests -p 'test_smoke.py' -v
 
   security-dast:
     name: Dynamic Security Scan (OWASP ZAP)
@@ -53,10 +57,8 @@ jobs:
         with:
           ref: ${{ env.IMAGE_TAG }}
 
-      - name: Run k6 Stress Test against Staging
-        uses: grafana/k6-action@v0.3.1
-        with:
-          filename: tests/load/stress-test.js
+      - name: Run Load Test against Staging
+        run: python tests/load_test.py --url "$TARGET_URL"
         env:
           TARGET_URL: http://${{ secrets.EC2_HOST }}:8080
 

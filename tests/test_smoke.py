@@ -9,9 +9,9 @@ Point them at a deployment with an environment variable::
     SMOKE_BASE_URL=https://your-staging-app.example.com python -m unittest tests.test_smoke
 
 When ``SMOKE_BASE_URL`` (or ``BASE_URL``) is not set, the whole module is
-skipped, so it stays safe to run in ``python -m unittest discover`` locally
-and in CI. In the CD pipeline, set the variable in the "verify deployment"
-step so a broken deploy fails the pipeline.
+skipped, so it stays safe to run in ``python -m unittest discover`` locally.
+CD sets ``SMOKE_BASE_URL`` to the staging deployment so a broken deploy
+fails the pipeline.
 
 Only the Python standard library is used -- no extra dependencies.
 """

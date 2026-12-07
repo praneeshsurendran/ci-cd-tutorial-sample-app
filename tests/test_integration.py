@@ -1,14 +1,14 @@
 """Integration tests.
 
-Unlike the unit tests in ``test_routes.py`` (which check individual
-endpoints in isolation), these tests exercise the application end-to-end:
+Unlike unit tests in ``test_unit.py`` and ``test_models.py`` (which check
+individual endpoints in isolation), these tests exercise the application end-to-end:
 the HTTP layer, the Flask/SQLAlchemy ORM and the SQLite database working
 together, plus the ``seed.py`` seeder that the deployment uses to populate
 the menu.
 
-They run with the standard library ``unittest`` runner and are picked up
-automatically by ``python -m unittest discover`` (the same command the CI
-pipeline runs).
+CI runs this module with::
+
+    python -m unittest tests.test_integration -v
 """
 
 import os
