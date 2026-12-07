@@ -56,7 +56,7 @@ class SmokeTests(unittest.TestCase):
         status, body = _get('/')
         self.assertEqual(status, 200, 'home endpoint should return 200')
         self.assertIsInstance(body, dict)
-        self.assertEqual(body.get('status'), 'ok')
+        self.assertEqual(body.get('status'), 'Good')
 
     def test_menu_responds_with_valid_json(self):
         status, body = _get('/menu')

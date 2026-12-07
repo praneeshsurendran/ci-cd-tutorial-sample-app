@@ -97,7 +97,7 @@ class MonitoringChecksHealth(AcceptanceTestCase):
         # Then it confirms the service is healthy
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.mimetype, 'application/json')
-        self.assertEqual(body['status'], 'ok')
+        self.assertEqual(body['status'], 'Good')
 
 
 class DeployedAppServesSeededMenu(AcceptanceTestCase):
@@ -115,7 +115,7 @@ class DeployedAppServesSeededMenu(AcceptanceTestCase):
 
         # Then the service is healthy and serves the seeded default special
         self.assertEqual(health.status_code, 200)
-        self.assertEqual(health_body['status'], 'ok')
+        self.assertEqual(health_body['status'], 'Good')
         self.assertEqual(menu.status_code, 200)
         self.assertEqual(menu_body['today_special'], 'Baked potatoes')
 

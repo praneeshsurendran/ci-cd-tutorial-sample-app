@@ -111,7 +111,7 @@ class HttpContractTests(IntegrationTestCase):
         response = self.client.get('/')
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.mimetype, 'application/json')
-        self.assertEqual(json.loads(response.data), {'status': 'ok'})
+        self.assertEqual(json.loads(response.data), {'status': 'Good'})
 
     def test_home_then_menu_sequence(self):
         self.assertEqual(self.client.get('/').status_code, 200)
