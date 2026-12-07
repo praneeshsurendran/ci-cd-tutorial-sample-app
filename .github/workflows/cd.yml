@@ -112,7 +112,9 @@ jobs:
           ref: ${{ env.IMAGE_TAG }}
 
       - name: Run Load Test against Staging
-        run: python tests/load_test.py --url "$TARGET_URL"
+        run: |
+          echo "Load test target: $TARGET_URL"
+          python tests/load_test.py --url "$TARGET_URL"
         env:
           TARGET_URL: http://${{ secrets.EC2_HOST }}:8080
 
