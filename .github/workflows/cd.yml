@@ -22,6 +22,8 @@ jobs:
   deploy-staging:
     name: Deploy to Staging (Port 8080)
     if: ${{ github.ref == 'refs/heads/master' && (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success') }}
+    environment:
+      name: staging
     runs-on: ubuntu-latest
     steps:
       - name: Deploy Staging Container via SSH
