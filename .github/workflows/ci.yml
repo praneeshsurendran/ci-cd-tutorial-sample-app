@@ -90,28 +90,3 @@ jobs:
         run: |
           docker push $ECR_REGISTRY/$ECR_REPOSITORY:${{ github.sha }}
           docker push $ECR_REGISTRY/$ECR_REPOSITORY:latest
-
-  deploy-staging:
-    name: Deploy to Staging (Port 8080)
-    needs: build-and-push
-    runs-on: ubuntu-latest
-    steps:
-      - name: Deploy Staging Container via SSH
-        uses: appleboy/ssh-action@v1.2.0
-        with:
-          host: ${{ secrets.EC2_HOST }}
-          username: ${{ secrets.EC2_USER }}
-          key: ${{ secrets.EC2_SSH_KEY }}
-          script: |
-            ECR_REGISTRY="${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.${{ env.AWS_REGION }}.amazonaws.com"
-            IMAGE_URI="$ECR_REGISTRY/${{ env.ECR_REPOSITORY }}:${{ github.sha }}"
-
-            aws ecr get-login-password --region ${{ env.AWS_REGION }} | docker login --username AWS --password-stdin $ECR_REGISTRY
-            docker pull $IMAGE_URI
-            docker stop flask-staging || true
-            docker rm flask-staging || true
-            docker run -d --name flask-staging --restart unless-stopped -p 8080:8000 $IMAGE_URI
-            docker exec flask-staging flask db upgrade || true
-            docker exec flask-staging python seed.py || true
-            sleep 3
-            curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8080/
