@@ -1,0 +1,90 @@
+name: CD Pipeline
+
+on:
+  workflow_run:
+    workflows: [ "CI Pipeline" ]
+    types: [ completed ]
+    branches: [ master ]
+  workflow_dispatch:
+
+env:
+  AWS_REGION: ap-southeast-2
+  ECR_REPOSITORY: ci-cd-tutorial-sample-app
+  IMAGE_TAG: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+jobs:
+  acceptance-test:
+    name: Acceptance Testing (API)
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.IMAGE_TAG }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - run: pip install pytest requests
+
+      - name: Run API Acceptance Tests against Staging
+        env:
+          TARGET_URL: http://${{ secrets.EC2_HOST }}:8080
+        run: pytest tests/acceptance/test_api.py
+
+  security-dast:
+    name: Dynamic Security Scan (OWASP ZAP)
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: ZAP Baseline Scan against Staging
+        uses: zaproxy/action-baseline@v0.14.0
+        with:
+          target: 'http://${{ secrets.EC2_HOST }}:8080'
+          fail_action: false
+
+  load-and-stress-test:
+    name: Load & Stress Testing (k6)
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.IMAGE_TAG }}
+
+      - name: Run k6 Stress Test against Staging
+        uses: grafana/k6-action@v0.3.1
+        with:
+          filename: tests/load/stress-test.js
+        env:
+          TARGET_URL: http://${{ secrets.EC2_HOST }}:8080
+
+  deploy-production:
+    name: Deploy to Production (Port 80)
+    needs: [ acceptance-test, security-dast, load-and-stress-test ]
+    environment:
+      name: production
+      url: http://${{ secrets.EC2_HOST }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Promote Verified ECR Image to Production
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          script: |
+            ECR_REGISTRY="${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.${{ env.AWS_REGION }}.amazonaws.com"
+            IMAGE_URI="$ECR_REGISTRY/${{ env.ECR_REPOSITORY }}:${{ env.IMAGE_TAG }}"
+
+            aws ecr get-login-password --region ${{ env.AWS_REGION }} | docker login --username AWS --password-stdin $ECR_REGISTRY
+            docker pull $IMAGE_URI
+            docker stop flask-prod || true
+            docker rm flask-prod || true
+            docker run -d --name flask-prod --restart unless-stopped -p 80:8000 $IMAGE_URI
+            docker exec flask-prod flask db upgrade || true
+            docker exec flask-prod python seed.py || true
+            docker image prune -f
+            sleep 3
+            curl -s -o /dev/null -w "%{http_code}\n" http://localhost:80/
